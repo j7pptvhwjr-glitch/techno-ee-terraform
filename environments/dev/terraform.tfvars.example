@@ -1,0 +1,6 @@
+# Copy this file to terraform.tfvars and fill in your values
+
+db_password         = "ChangeMeDev123!"
+ssh_public_key      = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... user@host"
+acm_certificate_arn = "arn:aws:acm:eu-west-1:123456789012:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+alert_email         = "student@university.edu"
