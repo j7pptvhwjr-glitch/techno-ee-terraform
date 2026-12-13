@@ -1,0 +1,105 @@
+---
+# Backup role - PostgreSQL backup via systemd timer
+
+- name: Install PostgreSQL client tools
+  package:
+    name: postgresql-client
+    state: present
+  when: ansible_os_family == "Debian"
+  tags: [backup]
+
+- name: Install PostgreSQL client tools (RHEL)
+  package:
+    name: postgresql
+    state: present
+  when: ansible_os_family == "RedHat"
+  tags: [backup]
+
+- name: Create backup directory
+  file:
+    path: "{{ backup_dir }}"
+    state: directory
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: '0750'
+  tags: [backup]
+
+- name: Create backup user in PostgreSQL
+  become: true
+  become_user: postgres
+  postgresql_user:
+    name: "{{ db_backup_user }}"
+    password: "{{ db_backup_password | default('changeme') }}"
+    priv: "CONNECT"
+  tags: [backup]
+
+- name: Grant SELECT on all tables to backup user
+  become: true
+  become_user: postgres
+  postgresql_privs:
+    type: table
+    database: "{{ db_name }}"
+    roles: "{{ db_backup_user }}"
+    privs: SELECT
+    objs: ALL_IN_SCHEMA
+  tags: [backup]
+
+- name: Deploy backup script
+  template:
+    src: backup.sh.j2
+    dest: /usr/local/bin/db-backup.sh
+    mode: '0750'
+    owner: root
+    group: root
+  tags: [backup]
+
+- name: Deploy systemd service for backup
+  copy:
+    dest: /etc/systemd/system/db-backup.service
+    content: |
+      [Unit]
+      Description=PostgreSQL Database Backup
+      After=network.target postgresql.service
+      Requires=postgresql.service
+      
+      [Service]
+      Type=oneshot
+      User={{ admin_user }}
+      Group={{ admin_user }}
+      ExecStart=/usr/local/bin/db-backup.sh
+      StandardOutput=journal
+      StandardError=journal
+    mode: '0644'
+  notify: reload systemd
+  tags: [backup]
+
+- name: Deploy systemd timer for daily backup
+  copy:
+    dest: /etc/systemd/system/db-backup.timer
+    content: |
+      [Unit]
+      Description=Daily PostgreSQL Backup Timer
+      Requires=db-backup.service
+      
+      [Timer]
+      OnCalendar=daily
+      Persistent=true
+      RandomizedDelaySec=1h
+      
+      [Install]
+      WantedBy=timers.target
+    mode: '0644'
+  notify: reload systemd
+  tags: [backup]
+
+- name: Enable and start backup timer
+  systemd:
+    name: db-backup.timer
+    enabled: true
+    state: started
+  tags: [backup]
+
+- name: Verify backup works (dry run)
+  command: /usr/local/bin/db-backup.sh --dry-run
+  changed_when: false
+  tags: [backup]

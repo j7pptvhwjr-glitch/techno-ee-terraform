@@ -1,0 +1,72 @@
+---
+# Logshipping role - configure rsyslog to send logs to logs-01
+
+- name: Deploy rsyslog client configuration (on bastion, app, db)
+  block:
+    - name: Deploy rsyslog client config
+      template:
+        src: rsyslog-client.conf.j2
+        dest: /etc/rsyslog.d/99-ship-logs.conf
+        mode: '0644'
+      notify: restart rsyslog
+      tags: [logshipping]
+  when: inventory_hostname != "logs-01"
+  tags: [logshipping]
+
+- name: Deploy rsyslog server configuration (on logs-01)
+  block:
+    - name: Deploy rsyslog server config
+      template:
+        src: rsyslog-server.conf.j2
+        dest: /etc/rsyslog.d/99-receive-logs.conf
+        mode: '0644'
+      notify: restart rsyslog
+      tags: [logshipping]
+      
+    - name: Create log directory structure
+      file:
+        path: "/var/log/remote/{{ item }}"
+        state: directory
+        owner: syslog
+        group: adm
+        mode: '0750'
+      loop:
+        - bastion-01
+        - app-01
+        - db-01
+        - logs-01
+      tags: [logshipping]
+      
+    - name: Deploy logrotate for remote logs
+      copy:
+        dest: /etc/logrotate.d/remote-logs
+        content: |
+          /var/log/remote/*/*.log {
+              daily
+              missingok
+              rotate 30
+              compress
+              delaycompress
+              notifempty
+              create 0640 syslog adm
+              sharedscripts
+              postrotate
+                  /usr/bin/systemctl reload rsyslog > /dev/null 2>&1 || true
+              endscript
+          }
+        mode: '0644'
+      tags: [logshipping]
+  when: inventory_hostname == "logs-01"
+  tags: [logshipping]
+
+- name: Verify rsyslog configuration
+  command: rsyslogd -N1
+  changed_when: false
+  tags: [logshipping]
+
+- name: Ensure rsyslog is enabled and running
+  systemd:
+    name: rsyslog
+    enabled: true
+    state: started
+  tags: [logshipping]

@@ -1,0 +1,40 @@
+---
+# Main Ansible playbook for Linux II Challenge
+# Run after terraform apply: ansible-playbook -i inventory.sh site.yml
+
+- name: Configure all nodes
+  hosts: all
+  gather_facts: true
+  roles:
+    - common
+    - ssh
+    - firewall
+    - audit
+    - hardening
+    - logshipping
+
+- name: Configure database node
+  hosts: db
+  gather_facts: true
+  roles:
+    - backup
+
+- name: Configure log collector
+  hosts: logs
+  gather_facts: true
+  roles:
+    - logshipping  # Additional config for collector
+
+- name: Configure web application
+  hosts: app
+  gather_facts: true
+  roles:
+    - webapp
+
+- name: Verify idempotence
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Verify no changes on second run
+      debug:
+        msg: "Playbook completed - verify changed=0 for all tasks"

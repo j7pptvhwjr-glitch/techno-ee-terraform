@@ -1,0 +1,59 @@
+---
+# Global variables for all nodes
+
+# Admin user (matches cloud-init)
+admin_user: "sysadmin"
+
+# SSH configuration
+ssh_port: 22
+ssh_allow_tcp_forwarding: false  # Only bastion overrides this
+
+# Network ports
+http_port: 80
+https_port: 443
+db_port: 5432
+log_ingest_port: 514
+
+# Timezone
+timezone: "UTC"
+
+# AIDE configuration
+aide_config: "/etc/aide/aide.conf"
+aide_db: "/var/lib/aide/aide.db"
+aide_db_out: "/var/lib/aide/aide.db.new"
+
+# Audit rules
+audit_rules:
+  - "-w /etc/shadow -p wa -k shadow_changes"
+  - "-w /etc/sudoers -p wa -k sudoers_changes"
+  - "-w /etc/sudoers.d/ -p wa -k sudoers_d_changes"
+  - "-a always,exit -F arch=b64 -S execve -F path=/usr/bin/sudo -k sudo_exec"
+
+# Log shipping
+rsyslog_server: "logs-01"
+rsyslog_port: 514
+rsyslog_protocol: "tcp"
+
+# Backup
+backup_dir: "/var/backups"
+db_backup_user: "backup_user"
+db_name: "appdb"
+
+# Web app
+webapp_user: "webapp"
+webapp_dir: "/opt/webapp"
+webapp_service: "webapp"
+
+# TLS
+tls_cert_dir: "/etc/ssl/webapp"
+tls_cert_file: "webapp.crt"
+tls_key_file: "webapp.key"
+tls_ca_file: "ca.crt"
+
+# Fail2ban
+fail2ban_bantime: 3600
+fail2ban_findtime: 600
+fail2ban_maxretry: 3
+
+# Automatic updates
+unattended_upgrades_enabled: true

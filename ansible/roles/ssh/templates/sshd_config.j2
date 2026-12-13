@@ -1,0 +1,62 @@
+# SSH Daemon Configuration - Hardened
+# Managed by Ansible - DO NOT EDIT MANUALLY
+
+Port {{ ssh_port }}
+AddressFamily any
+ListenAddress 0.0.0.0
+ListenAddress ::
+
+# HostKey algorithms
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+# Ciphers and MACs
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
+MACs hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,umac-128-etm@openssh.com
+KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+
+# Authentication
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+ChallengeResponseAuthentication no
+PermitEmptyPasswords no
+PermitUserEnvironment no
+
+# Allow only admin user
+AllowUsers {{ admin_user }}
+
+# X11 forwarding
+X11Forwarding no
+X11DisplayOffset 10
+X11UseLocalhost yes
+
+# TCP forwarding - disabled by default, enabled on bastion via task
+AllowTcpForwarding no
+AllowAgentForwarding no
+
+# Session
+ClientAliveInterval 300
+ClientAliveCountMax 2
+MaxAuthTries 3
+MaxSessions 4
+MaxStartups 10:30:60
+LoginGraceTime 30
+
+# Logging
+SyslogFacility AUTH
+LogLevel VERBOSE
+
+# Security
+StrictModes yes
+IgnoreRhosts yes
+HostbasedAuthentication no
+PrintMotd no
+PrintLastLog yes
+TCPKeepAlive yes
+Compression delayed
+UsePAM yes
+
+# SFTP
+Subsystem sftp /usr/lib/openssh/sftp-server

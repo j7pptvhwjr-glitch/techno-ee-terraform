@@ -1,0 +1,189 @@
+---
+# Webapp role - configure web application with TLS on app-01
+
+- name: Create webapp user
+  user:
+    name: "{{ webapp_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ webapp_dir }}"
+    create_home: true
+  tags: [webapp]
+
+- name: Create webapp directory
+  file:
+    path: "{{ webapp_dir }}"
+    state: directory
+    owner: "{{ webapp_user }}"
+    group: "{{ webapp_user }}"
+    mode: '0750'
+  tags: [webapp]
+
+- name: Create simple HTTPS web app (Python)
+  copy:
+    dest: "{{ webapp_dir }}/app.py"
+    content: |
+      #!/usr/bin/env python3
+      import http.server
+      import ssl
+      import os
+      
+      PORT = 8443
+      DIRECTORY = "{{ webapp_dir }}"
+      
+      class Handler(http.server.SimpleHTTPRequestHandler):
+          def __init__(self, *args, **kwargs):
+              super().__init__(*args, directory=DIRECTORY, **kwargs)
+          
+          def do_GET(self):
+              if self.path == "/health":
+                  self.send_response(200)
+                  self.send_header("Content-type", "text/plain")
+                  self.end_headers()
+                  self.wfile.write(b"healthy\n")
+              else:
+                  self.send_response(200)
+                  self.send_header("Content-type", "text/html")
+                  self.end_headers()
+                  self.wfile.write(b"""
+                  <html>
+                  <head><title>Linux II Challenge - App</title></head>
+                  <body>
+                  <h1>Web Application Running</h1>
+                  <p>Host: """ + os.uname().nodename + """</p>
+                  <p>TLS: Enabled</p>
+                  <p><a href="/health">Health Check</a></p>
+                  </body>
+                  </html>
+                  """.encode())
+      
+      os.chdir(DIRECTORY)
+      httpd = http.server.HTTPServer(('127.0.0.1', PORT), Handler)
+      
+      # Load SSL context
+      context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+      context.load_cert_chain(certfile="{{ tls_cert_dir }}/{{ tls_cert_file }}", 
+                              keyfile="{{ tls_cert_dir }}/{{ tls_key_file }}")
+      context.minimum_version = ssl.TLSVersion.TLSv1_2
+      context.maximum_version = ssl.TLSVersion.TLSv1_3
+      context.set_ciphers('ECDHE+AESGCM:ECDHE+CHACHA20')
+      
+      httpd.socket = context.wrap_socket(httpd.socket, server_side=True)
+      print(f"Serving HTTPS on port {PORT}")
+      httpd.serve_forever()
+    mode: '0750'
+  tags: [webapp]
+
+- name: Create TLS directory
+  file:
+    path: "{{ tls_cert_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'
+  tags: [webapp, tls]
+
+- name: Generate CA private key
+  openssl_privatekey:
+    path: "{{ tls_cert_dir }}/ca.key"
+    size: 4096
+    type: RSA
+  tags: [webapp, tls]
+
+- name: Generate CA certificate
+  openssl_certificate:
+    path: "{{ tls_cert_dir }}/ca.crt"
+    privatekey_path: "{{ tls_cert_dir }}/ca.key"
+    provider: selfsigned
+    country_name: "XX"
+    state_or_province_name: "Challenge"
+    locality_name: "Exam"
+    organization_name: "Linux II"
+    organizational_unit_name: "CA"
+    common_name: "Linux II Challenge CA"
+    basic_constraints: "CA:TRUE"
+    basic_constraints_critical: true
+    key_usage:
+      - keyCertSign
+      - cRLSign
+    key_usage_critical: true
+  tags: [webapp, tls]
+
+- name: Generate server private key
+  openssl_privatekey:
+    path: "{{ tls_cert_dir }}/{{ tls_key_file }}"
+    size: 4096
+    type: RSA
+  tags: [webapp, tls]
+
+- name: Generate server CSR
+  openssl_csr:
+    path: "{{ tls_cert_dir }}/server.csr"
+    privatekey_path: "{{ tls_cert_dir }}/{{ tls_key_file }}"
+    common_name: "app-01"
+    subject_alt_name:
+      - "DNS:app-01"
+      - "DNS:app-01.local"
+      - "IP:127.0.0.1"
+      - "IP:{{ hostvars['app-01'].private_ipv4 }}"
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    extended_key_usage:
+      - serverAuth
+  tags: [webapp, tls]
+
+- name: Sign server certificate with CA
+  openssl_certificate:
+    path: "{{ tls_cert_dir }}/{{ tls_cert_file }}"
+    csr_path: "{{ tls_cert_dir }}/server.csr"
+    ownca_path: "{{ tls_cert_dir }}/ca.crt"
+    ownca_privatekey_path: "{{ tls_cert_dir }}/ca.key"
+    provider: ownca
+    key_usage:
+      - digitalSignature
+      - keyEncipherment
+    extended_key_usage:
+      - serverAuth
+  tags: [webapp, tls]
+
+- name: Set TLS file permissions
+  file:
+    path: "{{ tls_cert_dir }}/{{ item }}"
+    owner: "{{ webapp_user }}"
+    group: "{{ webapp_user }}"
+    mode: '0640'
+  loop:
+    - "{{ tls_cert_file }}"
+    - "{{ tls_key_file }}"
+    - "{{ tls_ca_file }}"
+  tags: [webapp, tls]
+
+- name: Deploy nginx as reverse proxy
+  package:
+    name: nginx
+    state: present
+  tags: [webapp, nginx]
+
+- name: Deploy nginx configuration
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: '0644'
+    validate: 'nginx -t'
+  notify: restart nginx
+  tags: [webapp, nginx]
+
+- name: Enable and start nginx
+  systemd:
+    name: nginx
+    enabled: true
+    state: started
+  tags: [webapp, nginx]
+
+- name: Enable and start webapp service
+  systemd:
+    name: webapp
+    enabled: true
+    state: started
+  tags: [webapp]

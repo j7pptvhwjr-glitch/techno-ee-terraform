@@ -1,0 +1,66 @@
+---
+# SSH hardening for all nodes
+
+- name: Backup original sshd_config
+  copy:
+    src: /etc/ssh/sshd_config
+    dest: /etc/ssh/sshd_config.backup
+    remote_src: true
+  tags: [ssh]
+
+- name: Deploy hardened sshd_config
+  template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config
+    mode: '0644'
+    validate: 'sshd -t -f %s'
+  notify: restart sshd
+  tags: [ssh]
+
+- name: Ensure SSH directory exists for admin user
+  file:
+    path: "/home/{{ admin_user }}/.ssh"
+    state: directory
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: '0700'
+  tags: [ssh]
+
+- name: Set authorized_keys from cloud-init (already done, but ensure permissions)
+  file:
+    path: "/home/{{ admin_user }}/.ssh/authorized_keys"
+    owner: "{{ admin_user }}"
+    group: "{{ admin_user }}"
+    mode: '0600'
+  tags: [ssh]
+
+- name: Deploy fail2ban sshd jail
+  copy:
+    dest: /etc/fail2ban/jail.d/sshd.local
+    content: |
+      [sshd]
+      enabled = true
+      port = {{ ssh_port }}
+      filter = sshd
+      logpath = /var/log/auth.log
+      maxretry = {{ fail2ban_maxretry }}
+      findtime = {{ fail2ban_findtime }}
+      bantime = {{ fail2ban_bantime }}
+      backend = systemd
+    mode: '0644'
+  notify: restart fail2ban
+  tags: [ssh, fail2ban]
+
+- name: Bastion-specific: Enable TCP forwarding
+  lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?AllowTcpForwarding'
+    line: 'AllowTcpForwarding yes'
+  when: inventory_hostname == "bastion-01"
+  notify: restart sshd
+  tags: [ssh, bastion]
+
+- name: Verify SSH configuration
+  command: sshd -t
+  changed_when: false
+  tags: [ssh]

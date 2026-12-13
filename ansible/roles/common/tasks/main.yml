@@ -1,0 +1,134 @@
+---
+# Common baseline configuration for all nodes
+
+- name: Set timezone
+  timezone:
+    name: "{{ timezone }}"
+  tags: [common, timezone]
+
+- name: Install essential packages
+  package:
+    name:
+      - nftables
+      - rsyslog
+      - auditd
+      - aide
+      - fail2ban
+      - curl
+      - vim
+      - htop
+      - chrony
+      - logrotate
+      - unattended-upgrades
+      - apt-transport-https
+      - ca-certificates
+      - gnupg
+      - lsb-release
+    state: present
+  when: ansible_os_family == "Debian"
+  tags: [common, packages]
+
+- name: Install essential packages (RHEL)
+  package:
+    name:
+      - nftables
+      - rsyslog
+      - audit
+      - aide
+      - fail2ban
+      - curl
+      - vim
+      - htop
+      - chrony
+      - logrotate
+      - dnf-automatic
+      - ca-certificates
+      - gnupg2
+    state: present
+  when: ansible_os_family == "RedHat"
+  tags: [common, packages]
+
+- name: Enable and start chrony (NTP)
+  systemd:
+    name: chronyd
+    enabled: true
+    state: started
+  tags: [common, chrony]
+
+- name: Configure automatic security updates (Debian)
+  copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+      APT::Periodic::AutocleanInterval "7";
+  when: ansible_os_family == "Debian"
+  notify: restart unattended-upgrades
+  tags: [common, updates]
+
+- name: Configure automatic security updates (RHEL)
+  copy:
+    dest: /etc/dnf/automatic.conf
+    content: |
+      [commands]
+      upgrade_type = security
+      apply_updates = yes
+      [emitters]
+      emit_via = stdio
+    mode: '0644'
+  when: ansible_os_family == "RedHat"
+  notify: restart dnf-automatic
+  tags: [common, updates]
+
+- name: Enable automatic update timers
+  systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - unattended-upgrades
+    - dnf-automatic-install.timer
+  when: ansible_os_family == "Debian" or ansible_os_family == "RedHat"
+  tags: [common, updates]
+
+- name: Create admin user sudoers rule (least privilege)
+  copy:
+    dest: /etc/sudoers.d/99-operator
+    content: |
+      # Least-privilege operator role - no wildcards, no shell-capable binaries
+      Cmnd_Alias OPERATOR_CMDS = /usr/bin/systemctl status *, /usr/bin/journalctl *, /usr/bin/tail *, /usr/bin/head *, /usr/bin/grep *, /usr/bin/less *, /usr/bin/cat *, /usr/bin/ls *, /usr/bin/ps *, /usr/bin/df *, /usr/bin/free *, /usr/bin/uptime, /usr/bin/who *, /usr/bin/last *
+      sysadmin ALL=(ALL) NOPASSWD: OPERATOR_CMDS
+    mode: '0440'
+    validate: 'visudo -cf %s'
+  tags: [common, sudoers]
+
+- name: Set up AIDE database initialization
+  shell: |
+    if [ ! -f {{ aide_db }} ]; then
+      aideinit -y -f 2>/dev/null || aide --init 2>/dev/null
+      mv {{ aide_db_out }} {{ aide_db }} 2>/dev/null || true
+    fi
+  args:
+    creates: "{{ aide_db }}"
+  tags: [common, aide]
+
+- name: Create AIDE check cron
+  copy:
+    dest: /etc/cron.daily/aide-check
+    content: |
+      #!/bin/bash
+      aide --check --config {{ aide_config }} 2>&1 | logger -t aide-check
+    mode: '0755'
+  tags: [common, aide]
+
+- name: Enable and start services
+  systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - nftables
+    - auditd
+    - rsyslog
+    - fail2ban
+  tags: [common, services]

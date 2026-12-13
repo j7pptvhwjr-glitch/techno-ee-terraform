@@ -1,0 +1,75 @@
+---
+# Firewall role - verify and manage nftables rulesets
+# The initial rules are applied via cloud-init template, this role verifies and manages them
+
+- name: Verify nftables.conf exists
+  stat:
+    path: /etc/nftables.conf
+  register: nftables_conf
+  tags: [firewall]
+
+- name: Verify nftables rules are loaded
+  command: nft list ruleset
+  register: nftables_rules
+  changed_when: false
+  failed_when: false
+  tags: [firewall]
+
+- name: Ensure nftables service is enabled and started
+  systemd:
+    name: nftables
+    enabled: true
+    state: started
+  tags: [firewall]
+
+- name: Verify nftables-apply service exists
+  stat:
+    path: /etc/systemd/system/nftables-apply.service
+  register: nftables_apply_svc
+  tags: [firewall]
+
+- name: Create nftables-apply service if missing
+  copy:
+    dest: /etc/systemd/system/nftables-apply.service
+    content: |
+      [Unit]
+      Description=Apply nftables ruleset
+      Before=network-online.target
+      Wants=network-online.target
+      
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/sbin/nft -f /etc/nftables.conf
+      RemainAfterExit=yes
+      
+      [Install]
+      WantedBy=multi-user.target
+    mode: '0644'
+  when: not nftables_apply_svc.stat.exists
+  notify: reload systemd
+  tags: [firewall]
+
+- name: Enable nftables-apply service
+  systemd:
+    name: nftables-apply
+    enabled: true
+  tags: [firewall]
+
+- name: Test nftables syntax
+  command: nft -c -f /etc/nftables.conf
+  changed_when: false
+  tags: [firewall]
+
+- name: Verify default-deny policy on input chain
+  command: nft list chain inet filter input
+  register: input_chain
+  changed_when: false
+  failed_when: "'policy drop' not in input_chain.stdout"
+  tags: [firewall]
+
+- name: Verify IPv6 rules present
+  command: nft list ruleset
+  register: ipv6_check
+  changed_when: false
+  failed_when: "'inet' not in ipv6_check.stdout"
+  tags: [firewall]

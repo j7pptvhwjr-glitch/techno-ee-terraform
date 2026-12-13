@@ -1,12 +1,24 @@
 # Terraform
+.terraform/
 *.tfstate
 *.tfstate.*
 *.tfvars
 *.tfvars.json
-.terraform/
-.terraform.lock.hcl
-terraform.tfplan
+!*.tfvars.example
 *.tfplan
+.terraform.lock.hcl
+
+# SSH keys
+*.pem
+*_rsa
+*_ed25519
+*.ppk
+.ssh/
+
+# Ansible
+*.retry
+__pycache__/
+*.pyc
 
 # IDE
 .vscode/
@@ -22,19 +34,7 @@ Thumbs.db
 *.log
 logs/
 
-# Test artifacts
-tests/*.tfplan
-tests/terraform.tfstate*
-
-# SSH keys (never commit private keys!)
-*.pem
-*_rsa
-*_ed25519
-*.ppk
-
-# Local overrides
-*.local
-*.override
-
-# Terragrunt
-.terragrunt-cache/
+# Temporary files
+*.tmp
+*.bak
+~*

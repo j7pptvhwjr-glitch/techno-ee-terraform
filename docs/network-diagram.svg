@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1200" height="800" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="1200" height="800" fill="#f8f9fa"/>
+  
+  <!-- Title -->
+  <text x="600" y="40" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#1a1a2e">Linux II Challenge — Network Architecture</text>
+  <text x="600" y="65" text-anchor="middle" font-family="Arial" font-size="14" fill="#4a4a6a">Provider: AWS Free Tier | Region: eu-west-1 | Dual-stack: 10.30.0.0/16 + fd30:30::/48</text>
+
+  <!-- Internet -->
+  <ellipse cx="600" cy="120" rx="120" ry="40" fill="#e8f4fd" stroke="#3498db" stroke-width="2" stroke-dasharray="5,5"/>
+  <text x="600" y="125" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#2c3e50">INTERNET</text>
+  <text x="600" y="145" text-anchor="middle" font-family="Arial" font-size="11" fill="#555">mgmt_cidr (grader IP)</text>
+
+  <!-- Management arrow to bastion -->
+  <line x1="600" y1="160" x2="600" y2="200" stroke="#27ae60" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="610" y="180" font-family="Arial" font-size="11" fill="#27ae60">SSH (mgmt_cidr only)</text>
+
+  <!-- VPC Boundary -->
+  <rect x="100" y="200" width="1000" height="550" rx="10" ry="10" fill="#ffffff" stroke="#34495e" stroke-width="2" stroke-dasharray="10,5"/>
+  <text x="120" y="220" font-family="Arial" font-size="14" font-weight="bold" fill="#34495e">VPC: 10.30.0.0/16 | fd30:30::/48</text>
+  <text x="120" y="240" font-family="Arial" font-size="11" fill="#666">Subnet: 10.30.1.0/24 | fd30:30:1::/64 | eu-west-1a</text>
+
+  <!-- IGW -->
+  <rect x="950" y="220" width="130" height="60" rx="5" fill="#ffeaa7" stroke="#f39c12" stroke-width="2"/>
+  <text x="1015" y="245" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#d4ac0d">Internet Gateway</text>
+  <text x="1015" y="265" text-anchor="middle" font-family="Arial" font-size="10" fill="#666">IGW</text>
+
+  <!-- Route Table -->
+  <rect x="800" y="220" width="130" height="60" rx="5" fill="#ffeaa7" stroke="#f39c12" stroke-width="2"/>
+  <text x="865" y="245" text-anchor="middle" font-family="Arial" font-size="12" font-weight="bold" fill="#d4ac0d">Route Table</text>
+  <text x="865" y="265" text-anchor="middle" font-family="Arial" font-size="10" fill="#666">0.0.0.0/0 → IGW<br/>::/0 → IGW</text>
+
+  <!-- Bastion Node -->
+  <g transform="translate(150, 300)">
+    <rect x="0" y="0" width="200" height="180" rx="10" fill="#e8f6ef" stroke="#27ae60" stroke-width="2"/>
+    <rect x="0" y="0" width="200" height="35" rx="10" ry="0" fill="#27ae60"/>
+    <text x="100" y="23" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold" fill="white">bastion-01 (Ubuntu 24.04)</text>
+    <text x="100" y="60" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Public IP: ✓</text>
+    <text x="100" y="80" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv4: 10.30.1.10</text>
+    <text x="100" y="100" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv6: fd30:30::10</text>
+    <text x="100" y="125" text-anchor="middle" font-family="Arial" font-size="10" fill="#27ae60">ROLE: SSH Entry Point</text>
+    <text x="100" y="145" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">nftables: SSH from mgmt_cidr only</text>
+    <text x="100" y="160" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">TCP forward: enabled</text>
+    <text x="100" y="175" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">fail2ban + auditd + AIDE</text>
+  </g>
+
+  <!-- App Node -->
+  <g transform="translate(400, 300)">
+    <rect x="0" y="0" width="200" height="180" rx="10" fill="#e8f0fe" stroke="#3498db" stroke-width="2"/>
+    <rect x="0" y="0" width="200" height="35" rx="10" ry="0" fill="#3498db"/>
+    <text x="100" y="23" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold" fill="white">app-01 (Rocky Linux 9)</text>
+    <text x="100" y="60" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Public IP: ✓ (HTTPS only)</text>
+    <text x="100" y="80" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv4: 10.30.1.20</text>
+    <text x="100" y="100" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv6: fd30:30::20</text>
+    <text x="100" y="125" text-anchor="middle" font-family="Arial" font-size="10" fill="#3498db">ROLE: Web Service (TLS)</text>
+    <text x="100" y="145" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">nftables: 80/443 from ∅, SSH from bastion</text>
+    <text x="100" y="160" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">nginx → Python HTTPS (8443)</text>
+    <text x="100" y="175" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">systemd sandbox &lt; 5.0</text>
+  </g>
+
+  <!-- DB Node -->
+  <g transform="translate(650, 300)">
+    <rect x="0" y="0" width="200" height="180" rx="10" fill="#fef5e7" stroke="#e67e22" stroke-width="2"/>
+    <rect x="0" y="0" width="200" height="35" rx="10" ry="0" fill="#e67e22"/>
+    <text x="100" y="23" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold" fill="white">db-01 (Ubuntu 24.04)</text>
+    <text x="100" y="60" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Public IP: ✗</text>
+    <text x="100" y="80" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv4: 10.30.1.30</text>
+    <text x="100" y="100" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv6: fd30:30::30</text>
+    <text x="100" y="125" text-anchor="middle" font-family="Arial" font-size="10" fill="#e67e22">ROLE: PostgreSQL</text>
+    <text x="100" y="145" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">nftables: 5432 from app only</text>
+    <text x="100" y="160" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">NO internet egress</text>
+    <text x="100" y="175" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">Backup timer (daily 02:00)</text>
+  </g>
+
+  <!-- Logs Node -->
+  <g transform="translate(900, 300)">
+    <rect x="0" y="0" width="200" height="180" rx="10" fill="#fadbd8" stroke="#e74c3c" stroke-width="2"/>
+    <rect x="0" y="0" width="200" height="35" rx="10" ry="0" fill="#e74c3c"/>
+    <text x="100" y="23" text-anchor="middle" font-family="Arial" font-size="13" font-weight="bold" fill="white">logs-01 (Rocky Linux 9)</text>
+    <text x="100" y="60" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Public IP: ✗</text>
+    <text x="100" y="80" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv4: 10.30.1.40</text>
+    <text x="100" y="100" text-anchor="middle" font-family="Arial" font-size="11" fill="#2c3e50">Private IPv6: fd30:30::40</text>
+    <text x="100" y="125" text-anchor="middle" font-family="Arial" font-size="10" fill="#e74c3c">ROLE: Log Collector</text>
+    <text x="100" y="145" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">nftables: 514 from all peers</text>
+    <text x="100" y="160" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">rsyslog TCP + logrotate</text>
+    <text x="100" y="175" text-anchor="middle" font-family="Arial" font-size="9" fill="#555">Per-host log directories</text>
+  </g>
+
+  <!-- Connections -->
+  <!-- Bastion → App SSH -->
+  <line x1="250" y1="360" x2="400" y2="360" stroke="#3498db" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="325" y="355" text-anchor="middle" font-family="Arial" font-size="9" fill="#3498db">SSH (22)</text>
+
+  <!-- Bastion → DB SSH -->
+  <line x1="250" y1="400" x2="650" y2="400" stroke="#e67e22" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="450" y="395" text-anchor="middle" font-family="Arial" font-size="9" fill="#e67e22">SSH (22)</text>
+
+  <!-- Bastion → Logs SSH -->
+  <line x1="250" y1="440" x2="900" y2="440" stroke="#e74c3c" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="575" y="435" text-anchor="middle" font-family="Arial" font-size="9" fill="#e74c3c">SSH (22)</text>
+
+  <!-- App → DB PostgreSQL -->
+  <line x1="500" y1="360" x2="650" y2="360" stroke="#e67e22" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#arrow)"/>
+  <text x="575" y="355" text-anchor="middle" font-family="Arial" font-size="9" fill="#e67e22">PostgreSQL (5432)</text>
+
+  <!-- App → Logs rsyslog -->
+  <line x1="500" y1="420" x2="900" y2="420" stroke="#e74c3c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#arrow)"/>
+  <text x="700" y="415" text-anchor="middle" font-family="Arial" font-size="9" fill="#e74c3c">rsyslog TCP (514)</text>
+
+  <!-- DB → Logs rsyslog -->
+  <line x1="750" y1="420" x2="900" y2="420" stroke="#e74c3c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#arrow)"/>
+  <text x="825" y="415" text-anchor="middle" font-family="Arial" font-size="9" fill="#e74c3c">rsyslog TCP (514)</text>
+
+  <!-- Bastion → Logs rsyslog -->
+  <line x1="250" y1="460" x2="900" y2="460" stroke="#e74c3c" stroke-width="2" stroke-dasharray="5,5" marker-end="url(#arrow)"/>
+  <text x="575" y="455" text-anchor="middle" font-family="Arial" font-size="9" fill="#e74c3c">rsyslog TCP (514)</text>
+
+  <!-- Internet → App HTTPS -->
+  <line x1="600" y1="160" x2="500" y2="300" stroke="#3498db" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="520" y="230" font-family="Arial" font-size="10" fill="#3498db">HTTPS (443)</text>
+
+  <!-- Internet → Bastion SSH (mgmt_cidr) -->
+  <line x1="600" y1="160" x2="250" y2="300" stroke="#27ae60" stroke-width="3" marker-end="url(#arrow)"/>
+  <text x="380" y="230" font-family="Arial" font-size="10" fill="#27ae60">SSH (mgmt_cidr)</text>
+
+  <!-- DB no internet -->
+  <text x="750" y="530" text-anchor="middle" font-family="Arial" font-size="11" font-weight="bold" fill="#e74c3c">✗ NO INTERNET EGRESS from db-01</text>
+  <text x="750" y="545" text-anchor="middle" font-family="Arial" font-size="9" fill="#666">nftables output chain: default drop, only logs-01 + DNS allowed</text>
+
+  <!-- IPv6 note -->
+  <rect x="100" y="580" width="980" height="120" rx="5" fill="#f0f0f0" stroke="#999" stroke-width="1"/>
+  <text x="120" y="600" font-family="Arial" font-size="12" font-weight="bold" fill="#333">IPv6 Connectivity (fd30:30::/48 ULA)</text>
+  <text x="120" y="620" font-family="Arial" font-size="10" fill="#444">All four nodes have fixed IPv6 addresses: bastion=::10, app=::20, db=::30, logs=::40</text>
+  <text x="120" y="640" font-family="Arial" font-size="10" fill="#444">nftables rules include IPv6 sets; ICMPv6 neighbor discovery permitted; PMTU discovery works</text>
+  <text x="120" y="660" font-family="Arial" font-size="10" fill="#444">Test: ssh app-01 ping6 fd30:30::30 → replies from db-01</text>
+  <text x="120" y="680" font-family="Arial" font-size="10" fill="#444">Test: ssh db-01 curl -6 https://[fd30:30::20]/health → succeeds via IPv6</text>
+
+  <!-- Security Groups (Provider-level) -->
+  <rect x="100" y="710" width="980" height="70" rx="5" fill="#fef9e7" stroke="#f39c12" stroke-width="1"/>
+  <text x="120" y="730" font-family="Arial" font-size="12" font-weight="bold" fill="#b7950b">Provider-Level Security Groups (Defense in Depth)</text>
+  <text x="120" y="750" font-family="Arial" font-size="9" fill="#555">bastion-sg: SSH from mgmt_cidr only | app-sg: 80/443 from ∅, SSH from bastion-sg | db-sg: 5432 from app-sg, SSH from bastion-sg, NO egress | logs-sg: 514 from all peer SGs, SSH from bastion-sg</text>
+
+  <!-- Arrow marker -->
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#333"/>
+    </marker>
+  </defs>
+</svg>

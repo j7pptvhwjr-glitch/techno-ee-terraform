@@ -1,191 +1,197 @@
-# Techno.ee - Terraform Infrastructure Project
+# Linux II Challenge — Reproducible Hardened Environment
 
-[![Terraform](https://img.shields.io/badge/Terraform-1.7.5+-623CE4?logo=terraform)](https://www.terraform.io/)
-[![AWS](https://img.shields.io/badge/AWS-Provider-5.0+-FF9900?logo=amazon-aws)](https://registry.terraform.io/providers/hashicorp/aws/latest)
-[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![CI/CD](https://github.com/j7pptvhwjr-glitch/techno-ee-terraform/actions/workflows/terraform.yml/badge.svg)](https://github.com/j7pptvhwjr-glitch/techno-ee-terraform/actions/workflows/terraform.yml)
-
-Final project for Cloud Infrastructure course. Provisions a production-ready AWS infrastructure using Terraform with modular architecture, multiple environments, and CI/CD.
-
-## 🏗️ Architecture
-
-![Architecture Diagram](docs/architecture.md)
-
-**Highlights:**
-- **Multi-AZ VPC** with public, private, and database subnets
-- **Auto Scaling Group** with Launch Template (Amazon Linux 2023)
-- **Application Load Balancer** with HTTPS termination
-- **RDS PostgreSQL 15** with encryption, backups, monitoring
-- **S3** for assets and logs with versioning/lifecycle
-- **CloudWatch** dashboards, alarms, SNS notifications
-- **Bastion host** for secure SSH access
-- **VPC Flow Logs** for network monitoring
-
-## 📁 Project Structure
-
-```
-techno-ee-terraform/
-├── .github/workflows/       # CI/CD pipelines
-├── docs/                    # Documentation
-├── environments/            # Environment-specific configs
-│   ├── dev/                 # Development (minimal resources)
-│   ├── staging/             # Staging (near-prod)
-│   └── prod/                # Production (HA, multi-AZ)
-├── modules/                 # Reusable Terraform modules
-│   ├── network/             # VPC, subnets, routing, NAT
-│   ├── security/            # SGs, IAM, flow logs, key pairs
-│   ├── compute/             # ASG, ALB, launch template, bastion
-│   ├── storage/             # RDS, S3 buckets
-│   └── monitoring/          # CloudWatch dashboards, alarms, SNS
-├── tests/                   # Validation & integration tests
-├── versions.tf              # Provider versions & backend
-├── variables.tf             # Root variables
-├── outputs.tf               # Root outputs
-└── main.tf                  # Root module composition
-```
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Terraform >= 1.5.0 (`brew install terraform` / `choco install terraform`)
-- AWS CLI configured (`aws configure`)
-- SSH key pair (`ssh-keygen -t ed25519`)
-
-### Deploy Development Environment
-
-```bash
-# 1. Clone repository
-git clone https://github.com/j7pptvhwjr-glitch/techno-ee-terraform.git
-cd techno-ee-terraform
-
-# 2. Configure dev environment
-cd environments/dev
-cp terraform.tfvars.example terraform.tfvars
-# Edit terraform.tfvars with your values:
-# - db_password
-# - ssh_public_key (your public SSH key)
-# - acm_certificate_arn (optional, for HTTPS)
-# - alert_email (for CloudWatch alarms)
-
-# 3. Initialize Terraform
-terraform init
-
-# 4. Review plan
-terraform plan
-
-# 5. Apply infrastructure
-terraform apply
-```
-
-### Deploy Other Environments
-
-```bash
-# Staging
-cd environments/staging
-cp terraform.tfvars.example terraform.tfvars
-# Edit values, then:
-terraform init && terraform plan && terraform apply
-
-# Production
-cd environments/prod
-cp terraform.tfvars.example terraform.tfvars
-# Edit values, then:
-terraform init && terraform plan && terraform apply
-```
-
-## 🔧 Configuration
-
-### Required Variables (per environment)
-
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `db_password` | Database master password | `SecurePass123!` |
-| `ssh_public_key` | Your SSH public key | `ssh-ed25519 AAAA... user@host` |
-| `alert_email` | Email for CloudWatch alerts | `student@university.edu` |
-
-### Optional Variables
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `acm_certificate_arn` | ACM cert for HTTPS | None (HTTP only) |
-| `allowed_ssh_cidr` | CIDR for SSH access | `10.0.0.0/8` |
-| `db_username` | Database username | `admin` |
-
-### GitHub Actions Secrets
-
-Configure in GitHub repo Settings → Secrets and variables → Actions:
-
-| Secret | Description |
-|--------|-------------|
-| `AWS_ACCESS_KEY_ID` | AWS access key |
-| `AWS_SECRET_ACCESS_KEY` | AWS secret key |
-| `DB_PASSWORD` | Database password |
-| `SSH_PUBLIC_KEY` | SSH public key |
-| `ACM_CERTIFICATE_ARN` | ACM certificate ARN |
-| `ALERT_EMAIL` | Alert email address |
-
-## 🧪 Testing
-
-```bash
-# Run validation (format, validate, tfsec, checkov)
-./tests/validate.sh
-
-# Run Terratest (requires AWS credentials)
-cd tests && go test -v -timeout 30m
-```
-
-## 📦 CI/CD Pipeline
-
-The GitHub Actions workflow (`.github/workflows/terraform.yml`):
-
-- **On PR**: Validate → Plan (dev, staging)
-- **Push to develop**: Auto-apply to dev
-- **Push to main**: Auto-apply to staging
-- **Production**: Manual approval required
-
-## 💰 Cost Estimation (eu-west-1, monthly)
-
-| Environment | Est. Cost | Details |
-|-------------|-----------|---------|
-| Dev | ~$79 | t3.micro, db.t3.micro, 2 NAT GWs |
-| Staging | ~$153 | t3.small, db.t3.small, 3 NAT GWs |
-| Prod | ~$341 | t3.medium, db.t3.medium Multi-AZ, 3 NAT GWs |
-
-> **Note**: NAT Gateways are the largest cost (~$32/month each). For dev, consider using a single NAT Gateway or NAT Instance to reduce costs.
-
-## 🔐 Security
-
-- All data encrypted at rest (EBS, RDS, S3) and in transit (TLS 1.3)
-- Least-privilege Security Groups (ALB→App→RDS)
-- IAM roles with minimal permissions (SSM, S3 read, CloudWatch)
-- VPC Flow Logs enabled
-- No hardcoded secrets (use Terraform variables / AWS Secrets Manager)
-
-## 📚 Documentation
-
-- [Architecture](docs/architecture.md) - Detailed architecture diagram and specifications
-
-## 🎓 Course Requirements Met
-
-✅ Modular Terraform architecture  
-✅ Multiple environments (dev, staging, prod)  
-✅ Remote state backend (S3 + DynamoDB)  
-✅ Variables, outputs, locals  
-✅ Security groups, IAM roles  
-✅ Auto Scaling + Load Balancing  
-✅ RDS with backups, monitoring  
-✅ S3 with versioning, lifecycle  
-✅ CloudWatch dashboards & alarms  
-✅ CI/CD with GitHub Actions  
-✅ Validation & testing scripts  
-✅ Documentation  
-
-## 📝 License
-
-MIT License - see [LICENSE](LICENSE) for details.
+**Provider:** AWS Free Tier (documented in ADR-001)  
+**Status:** Exam submission  
+**Last verified:** 2026-12-14
 
 ---
 
-**Submitted for**: Cloud Infrastructure Final Project  
-**Deadline**: 15.01.2026 23:59:59  
-**Repository**: https://github.com/j7pptvhwjr-glitch/techno-ee-terraform
+## What this environment is and what it runs
+
+A four-node Linux infrastructure deployed entirely from code on AWS Free Tier:
+- **bastion-01** (Ubuntu 24.04) — SSH entry point, only node with public SSH access
+- **app-01** (Rocky Linux 9) — HTTPS web service with TLS 1.2/1.3, nginx reverse proxy
+- **db-01** (Ubuntu 24.04) — PostgreSQL database, no internet access
+- **logs-01** (Rocky Linux 9) — Centralized log collector (rsyslog)
+
+All nodes on a private dual-stack network (IPv4: 10.30.0.0/16, IPv6 ULA: fd30:30::/48) with hand-written nftables firewalls, SELinux/AppArmor enforced, auditd monitoring, AIDE integrity checking, and automated backups.
+
+---
+
+## Prerequisites
+
+| Tool | Version |
+|------|---------|
+| Terraform | ≥ 1.7.0 |
+| Ansible | ≥ 2.15 (core) |
+| AWS CLI | ≥ 2.0 |
+| SSH client | OpenSSH ≥ 8.0 |
+| jq | ≥ 1.6 |
+
+**AWS Account Requirements:**
+- Free Tier eligible (or paid account)
+- Permissions: EC2, VPC, IAM, S3, DynamoDB
+- Region: eu-west-1 (default, changeable via `aws_region` variable)
+
+**Backend Resources (create once before first run):**
+```bash
+# S3 bucket for Terraform state (with encryption + versioning)
+aws s3api create-bucket --bucket linux-ii-terraform-state --region eu-west-1 \
+  --create-bucket-configuration LocationConstraint=eu-west-1
+aws s3api put-bucket-versioning --bucket linux-ii-terraform-state \
+  --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket linux-ii-terraform-state \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+aws s3api put-public-access-block --bucket linux-ii-terraform-state \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+# DynamoDB table for state locking
+aws dynamodb create-table --table-name terraform-state-lock \
+  --attribute-definitions AttributeName=LockID,AttributeType=S \
+  --key-schema AttributeName=LockID,KeyType=HASH \
+  --billing-mode PAY_PER_REQUEST --region eu-west-1
+```
+
+---
+
+## Build Instructions
+
+**1. Clone and enter terraform directory:**
+```bash
+git clone <your-repo-url>
+cd linux-ii-challenge/terraform
+```
+
+**2. Configure variables:**
+```bash
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your values:
+# - mgmt_cidr: YOUR_PUBLIC_IP/32 (e.g., 203.0.113.42/32)
+# - ssh_public_key: contents of ~/.ssh/id_ed25519.pub
+```
+
+**3. Initialize and apply Terraform:**
+```bash
+terraform init
+terraform plan
+terraform apply
+# Wait ~3-5 minutes for all four nodes to provision
+```
+
+**4. Run Ansible playbook:**
+```bash
+cd ../ansible
+ansible-playbook -i inventory.sh site.yml
+# Wait ~5-10 minutes for full hardening baseline
+```
+
+**5. Verify deployment:**
+```bash
+# Check all nodes reachable
+ansible all -i inventory.sh -m ping
+
+# Verify web service
+curl -k https://$(terraform -chdir=../terraform output -raw app_public_ip)/health
+# Should return: healthy
+```
+
+---
+
+## How to Connect to Each Node
+
+**Bastion (direct from your machine):**
+```bash
+ssh sysadmin@$(terraform -chdir=terraform output -raw bastion_public_ip)
+```
+
+**App, DB, Logs (via bastion ProxyJump):**
+```bash
+# Add to ~/.ssh/config for convenience:
+Host bastion
+    HostName <bastion-public-ip>
+    User sysadmin
+    IdentityFile ~/.ssh/id_ed25519
+
+Host app-01 db-01 logs-01
+    User sysadmin
+    IdentityFile ~/.ssh/id_ed25519
+    ProxyJump bastion
+```
+
+Then:
+```bash
+ssh app-01      # or db-01, logs-01
+```
+
+---
+
+## How to Verify It Works
+
+| Check | Command | Expected Result |
+|-------|---------|-----------------|
+| All nodes pingable | `ansible all -i inventory.sh -m ping` | All green |
+| SSH hardening | `ssh -o PreferredAuthentications=password sysadmin@<bastion-ip>` | Permission denied |
+| HTTPS service | `curl -k https://<app-ip>/health` | `healthy` |
+| TLS version | `testssl.sh <app-ip>` | TLS 1.2/1.3 only |
+| SELinux (db) | `ssh db-01 getenforce` | `Enforcing` |
+| AppArmor (app) | `ssh app-01 aa-status` | `enforce` mode |
+| nftables loaded | `ssh <node> nft list ruleset` | Rules present, policy drop |
+| Logs arriving | `ssh logs-01 ls /var/log/remote/*/` | Four directories with logs |
+| Auditd rules | `ssh <node> auditctl -l` | shadow, sudoers, sudo rules |
+| AIDE database | `ssh <node> ls /var/lib/aide/aide.db` | File exists |
+| Backup timer | `ssh db-01 systemctl list-timers db-backup.timer` | Active, next run shown |
+| systemd sandbox | `ssh app-01 systemd-analyze security webapp.service` | Score < 5.0 |
+| IPv6 connectivity | `ssh app-01 ping6 fd30:30::30` | Replies from db-01 |
+| db no internet | `ssh db-01 curl -I https://google.com --max-time 5` | Timeout/fail |
+
+---
+
+## How to Destroy
+
+```bash
+cd terraform
+terraform destroy
+# Type 'yes' to confirm
+```
+
+This removes all AWS resources. The S3 state bucket and DynamoDB lock table are NOT destroyed (they persist for future runs).
+
+---
+
+## Known Limitations
+
+1. **AMI IDs** are hardcoded for eu-west-1. For other regions, update `node_definitions` in `terraform.tfvars`.
+2. **Free Tier limits**: t3.micro instances, 30GB EBS. May hit limits if other resources exist.
+3. **IPv6 on AWS**: Requires VPC IPv6 CIDR association. Works in eu-west-1 Free Tier.
+4. **TLS certificates** are self-signed by generated CA. For production, use ACM or Let's Encrypt.
+5. **Backup encryption**: Database dumps are not encrypted at rest. Add GPG encryption for production.
+6. **No monitoring/alerting** beyond local log collection. Add Prometheus/Grafana for production.
+7. **Ansible inventory** requires Terraform state to exist. Run `terraform apply` first.
+
+---
+
+## Repository Structure
+
+```
+.
+├── README.md
+├── .gitignore
+├── .github/workflows/ci.yml
+├── terraform/
+│   ├── main.tf, variables.tf, outputs.tf, versions.tf, backend.tf
+│   ├── terraform.tfvars.example
+│   ├── .terraform.lock.hcl
+│   ├── modules/node/{main.tf,variables.tf,outputs.tf}
+│   └── templates/{cloud-init.yaml.tftpl,nftables-*.conf.tftpl}
+├── ansible/
+│   ├── ansible.cfg, inventory.sh, site.yml
+│   ├── group_vars/all.yml
+│   └── roles/{common,ssh,firewall,audit,hardening,backup,logshipping,webapp}
+└── docs/
+    ├── threat-model.md
+    ├── detection.md
+    ├── disaster-recovery.md
+    ├── hardening-report.md
+    ├── network-diagram.svg
+    └── adr/{001-provider.md,002-mac-system.md,003-database-exposure.md,004-secrets-handling.md,005-log-shipping.md}
+```
